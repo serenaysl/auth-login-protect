@@ -10,6 +10,27 @@ const supabase = createClient(
   process.env.SUPABASE_KEY
 );
 
+async function requireAuth(req, res, next) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return res.status(401).json({ error: "Access token required" });
+  }
+
+  const token = authHeader.split(" ")[1]?.trim();
+  if (!token) {
+    return res.status(401).json({ error: "Access token required" });
+  }
+
+  const { data, error } = await supabase.auth.getUser(token);
+  if (error || !data?.user) {
+    return res.status(401).json({ error: "Invalid or expired token" });
+  }
+
+  req.user = data.user;
+  req.token = token;
+  next();
+}
+
 app.post("/auth/signup", async (req, res) => {
   const { email, password } = req.body || {};
   if (!email || !password) {
@@ -46,43 +67,35 @@ app.post("/auth/login", async (req, res) => {
   });
 });
 
-const PORT = process.env.PORT || 3000;
 app.get("/public/info", (req, res) => {
   return res
     .status(200)
     .json({ message: "Welcome stranger! This info is public." });
 });
 
-app.get("/protected/profile", async (req, res) => {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    return res.status(401).json({ error: "Access token required" });
-  }
-
-  const token = authHeader.split(" ")[1]?.trim();
-  if (!token) {
-    return res.status(401).json({ error: "Access token required" });
-  }
-
-  const { data, error } = await supabase.auth.getUser(token);
-  if (error || !data?.user) {
-    return res.status(401).json({ error: "Invalid or expired token" });
-  }
-
+app.get("/protected/profile", requireAuth, (req, res) => {
   return res.status(200).json({
-    id: data.user.id,
-    email: data.user.email,
-    created_at: data.user.created_at,
+    id: req.user.id,
+    email: req.user.email,
+    created_at: req.user.created_at,
   });
 });
 
-  const token = authHeader.split(" ")[1]?.trim();
-  if (!token) {
-    return res.status(401).json({ error: "Access token required" });
-  }
-
-  return res.status(200).json({ message: "Token format valid (unverified)" });
+app.get("/protected/dashboard", requireAuth, (req, res) => {
+  return res.status(200).json({
+    message: `Welcome ${req.user.email}`,
+  });
 });
+
+app.post("/auth/logout", requireAuth, async (req, res) => {
+  const { error } = await supabase.auth.signOut();
+  if (error) {
+    return res.status(400).json({ error: error.message });
+  }
+  return res.status(204).send();
+});
+
+const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`Server running and connected to Supabase on port ${PORT}`);
 });
