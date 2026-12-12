@@ -47,6 +47,25 @@ app.post("/auth/login", async (req, res) => {
 });
 
 const PORT = process.env.PORT || 3000;
+app.get("/public/info", (req, res) => {
+  return res
+    .status(200)
+    .json({ message: "Welcome stranger! This info is public." });
+});
+
+app.get("/protected/profile", (req, res) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return res.status(401).json({ error: "Access token required" });
+  }
+
+  const token = authHeader.split(" ")[1]?.trim();
+  if (!token) {
+    return res.status(401).json({ error: "Access token required" });
+  }
+
+  return res.status(200).json({ message: "Token format valid (unverified)" });
+});
 app.listen(PORT, () => {
   console.log(`Server running and connected to Supabase on port ${PORT}`);
 });
