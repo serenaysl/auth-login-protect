@@ -24,4 +24,4 @@ A secure authentication and route-protection REST API built with **Node.js**, **
  git clone https://github.com/serenaysl/auth-login-protect.git
 cd auth-login-protect
 npm install
-![Swagger UI](swagger-ui.png)
+![Swagger UI](swagger-ui.png) 
